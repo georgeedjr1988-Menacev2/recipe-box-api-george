@@ -187,5 +187,40 @@ def register():
         201,
     )
 
+@app.post("/login")
+def login():
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "a JSON body is required"}), 400
+
+    username = (data.get("username") or "").strip()
+    password = data.get("password") or ""
+
+    if not username or not password:
+        return jsonify(
+            {"error": "username and password are required"}
+        ), 400
+
+    db = get_db()
+    row = db.execute(
+        "SELECT id, username, email, password_hash FROM users WHERE username = ?",
+        (username,),
+    ).fetchone()
+
+    # generic invalid-credentials branch
+    if row is None or not check_password_hash(row["password_hash"], password):
+        return jsonify({"error": "invalid credentials"}), 401
+
+    # success: return authenticated identity, but NOT the hash
+    return (
+        jsonify(
+            {
+                "id": row["id"],
+                "username": row["username"],
+                "email": row["email"],
+            }
+        ),
+        200,
+    )
 if __name__ == "__main__":
     app.run(debug=True)
