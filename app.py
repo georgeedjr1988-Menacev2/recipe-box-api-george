@@ -10,6 +10,18 @@ import sqlite3
 from flask import Flask, g, jsonify, request
 from werkzeug.security import generate_password_hash, check_password_hash
 
+import os
+from datetime import datetime, timedelta
+
+import jwt  # PyJWT
+from dotenv import load_dotenv
+
+load_dotenv()
+JWT_SECRET = os.getenv("JWT_SECRET")
+
+if not JWT_SECRET:
+    raise RuntimeError("JWT_SECRET is not set")
+
 DATABASE = "recipes.db"
 
 app = Flask(__name__)
@@ -211,16 +223,20 @@ def login():
     if row is None or not check_password_hash(row["password_hash"], password):
         return jsonify({"error": "invalid credentials"}), 401
 
-    # success: return authenticated identity, but NOT the hash
-    return (
-        jsonify(
-            {
-                "id": row["id"],
-                "username": row["username"],
-                "email": row["email"],
-            }
-        ),
-        200,
-    )
+    # success: credentials verified, issue a signed JWT
+    user_id = row["id"]
+
+    now = datetime.utcnow()
+    payload = {
+        "sub": str(user_id),
+        "iat": now,
+        "exp": now + timedelta(hours=1),
+    }
+
+    token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
+
+    return jsonify({
+        "token": token
+    }), 200
 if __name__ == "__main__":
     app.run(debug=True)
