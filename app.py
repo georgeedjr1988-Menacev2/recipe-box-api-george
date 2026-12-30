@@ -102,13 +102,14 @@ def create_recipe():
     db = get_db()
     try:
         cur = db.execute(
-            "INSERT INTO recipes (title, ingredients, instructions, is_public)"
-            " VALUES (?, ?, ?, ?)",
+            "INSERT INTO recipes (title, ingredients, instructions, is_public, owner_id)"
+            " VALUES (?, ?, ?, ?, ?)",
             (
                 data["title"],
                 data["ingredients"],
                 data.get("instructions", ""),
                 1 if data.get("is_public", True) else 0,
+                user_id,
             ),
         )
         db.commit()
@@ -152,6 +153,13 @@ def update_recipe(recipe_id):
         return jsonify({"error": "nothing to update"}), 400
     values.append(recipe_id)
     db = get_db()
+    row = db.execute(
+    "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
+    ).fetchone()
+    if row is None:
+        return jsonify({"error": "recipe not found"}), 404
+    if row["owner_id"] != user_id:
+        return jsonify({"error": "forbidden"}), 403
     try:
         cur = db.execute(
             f"UPDATE recipes SET {', '.join(fields)} WHERE id = ?", values
@@ -183,10 +191,15 @@ def delete_recipe(recipe_id):
 
     user_id = payload.get("sub")
     db = get_db()
+    row = db.execute(
+    "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
+    ).fetchone()
+    if row is None:
+        return jsonify({"error": "recipe not found"}), 404
+    if row["owner_id"] != user_id:
+        return jsonify({"error": "forbidden"}), 403
     cur = db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
     db.commit()
-    if cur.rowcount == 0:
-        return jsonify({"error": "recipe not found"}), 404
     return "", 204
 
 @app.post("/register")
