@@ -91,9 +91,10 @@ def create_recipe():
 
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+    except jwt.ExpiredSignatureError:
+        return jsonify({"error": "token expired, please log in again"}), 401
     except jwt.PyJWTError:
         return jsonify({"error": "unauthorized"}), 401
-
     user_id = payload.get("sub")
     data = request.get_json(silent=True)
     if not data or not data.get("title") or not data.get("ingredients"):
@@ -130,6 +131,8 @@ def update_recipe(recipe_id):
 
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+    except jwt.ExpiredSignatureError:
+        return jsonify({"error": "token expired, please log in again"}), 401
     except jwt.PyJWTError:
         return jsonify({"error": "unauthorized"}), 401
 
